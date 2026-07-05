@@ -1,0 +1,21 @@
+{
+  "name": "vocal-copilot",
+  "version": "1.0.0",
+  "description": "Deterministic voice/text command parsing for the copilot apps — utterance in, validated app commands out. No LLM, no network, no dependencies.",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vitest": "^3.0.5"
+  }
+}
