@@ -37,6 +37,12 @@ function addDays(iso: string, days: number): string {
   return utcToIso(date)
 }
 
+/** Shift an ISO `YYYY-MM-DD` date by whole days (negative to go back).
+ * Exported for cross-command date inference (infer.ts). */
+export function shiftIsoDate(iso: string, days: number): string {
+  return addDays(iso, days)
+}
+
 const MONTHS: Record<string, number> = {
   january: 1,
   february: 2,

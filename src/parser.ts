@@ -9,7 +9,7 @@
 //   - anything not understood lands in `unmatched`/`missingRequired`
 //     instead of being guessed at — the confirm step (plan.ts) surfaces it.
 
-import { segmentUtterance } from './normalize'
+import { segmentUtteranceWithConnectors, type ConnectorClass } from './normalize'
 import { findNumbers, type NumberMatch } from './numbers'
 import {
   findDuration,
@@ -85,6 +85,12 @@ export type ParseResult = {
   commands: ParsedCommand[]
   /** Segments that neither started a command nor followed one. Never guessed at. */
   unmatched: string[]
+  /**
+   * Per-command spoken connector, aligned to `commands`: the connector that
+   * opened each command, describing its temporal link to the previous one
+   * (`links[0]` is always `null`). Consumed by `inferSequentialDates`.
+   */
+  links: ConnectorClass[]
 }
 
 // Leading filler words a speaker naturally prefixes commands with.
@@ -349,6 +355,24 @@ function defaultSummary(name: string, args: Record<string, SlotValue>): string {
   return parts.length > 0 ? `${name} — ${parts.join(', ')}` : name
 }
 
+/** A command's confirm-step summary (app `describe` if provided, else a
+ * default rendering of its args). Exported so post-parse passes that mutate
+ * args — e.g. `inferSequentialDates` — can regenerate it consistently. */
+export function commandSummary(spec: CommandSpec, args: Record<string, SlotValue>): string {
+  return spec.describe?.(args) ?? defaultSummary(spec.name, args)
+}
+
+/** Required, non-flag slots not present in `args`. Exported for the same
+ * reason as `commandSummary`: to recompute after a pass fills a slot. */
+export function computeMissingRequired(
+  spec: CommandSpec,
+  args: Record<string, SlotValue>,
+): string[] {
+  return spec.slots
+    .filter((slot) => slot.type !== 'flag' && slot.required && !(slot.name in args))
+    .map((slot) => slot.name)
+}
+
 /**
  * Parses one utterance against an app's command registry.
  *
@@ -365,20 +389,23 @@ export function parseUtterance(
   commands: readonly CommandSpec[],
   ctx: ParseContext,
 ): ParseResult {
-  const segments = segmentUtterance(utterance)
+  const segments = segmentUtteranceWithConnectors(utterance)
 
-  type Open = { spec: CommandSpec; fragments: Fragment[] }
+  type Open = { spec: CommandSpec; fragments: Fragment[]; link: ConnectorClass }
   const opened: Open[] = []
   const unmatched: string[] = []
 
   for (const segment of segments) {
-    const tokens = stripLeadingFillers(segment.split(' '))
+    const tokens = stripLeadingFillers(segment.text.split(' '))
     const match = matchCommandPhrase(tokens, commands)
     if (match) {
       const rest = tokens.slice(match.phraseLength)
       opened.push({
         spec: match.spec,
         fragments: rest.length > 0 ? [{ tokens: rest, consumed: rest.map(() => false) }] : [],
+        // The connector opening this segment is the link to the previous
+        // command; the first command's link stays null regardless.
+        link: opened.length === 0 ? null : segment.connector,
       })
     } else if (opened.length > 0) {
       opened[opened.length - 1]!.fragments.push({
@@ -386,7 +413,7 @@ export function parseUtterance(
         consumed: tokens.map(() => false),
       })
     } else {
-      unmatched.push(segment)
+      unmatched.push(segment.text)
     }
   }
 
@@ -409,16 +436,13 @@ export function parseUtterance(
         if (value !== undefined) args[slot.name] = value
       }
     }
-    const missingRequired = spec.slots
-      .filter((slot) => slot.type !== 'flag' && slot.required && !(slot.name in args))
-      .map((slot) => slot.name)
     return {
       name: spec.name,
       args,
-      missingRequired,
-      summary: spec.describe?.(args) ?? defaultSummary(spec.name, args),
+      missingRequired: computeMissingRequired(spec, args),
+      summary: commandSummary(spec, args),
     }
   })
 
-  return { commands: parsed, unmatched }
+  return { commands: parsed, unmatched, links: opened.map((open) => open.link) }
 }

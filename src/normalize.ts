@@ -17,25 +17,65 @@ export function normalizeUtterance(text: string): string {
 }
 
 // Spoken connectors that mark "a new command starts here", in addition to
-// punctuation. Matched as whole words on normalized text. "and then" must
-// come before "then" so the longer form wins; bare "and" is deliberately NOT
-// a connector ("an hour and a half", "push and pull" would shatter).
-const CONNECTORS = ['and then', 'after that', 'afterwards', 'then', 'before', 'followed by']
+// punctuation. Matched as whole words on normalized text. Longer forms are
+// listed first so they win the regex alternation ("and then" over "then");
+// bare "and" is deliberately NOT a connector ("an hour and a half", "push
+// and pull" would shatter).
+const CONNECTORS = ['and then', 'after that', 'afterwards', 'followed by', 'then', 'before']
 
 /**
- * Splits an utterance into candidate command segments: on `;`/`,`/`.` and on
- * spoken connectors. Segments are already normalized. Empty segments are
- * dropped; deciding whether a segment starts a new command or continues the
- * previous one is the parser's job, not this function's.
+ * A connector's temporal direction, used only by cross-command date
+ * inference (see infer.ts). "before" links a command to a *later* one that
+ * follows it in speech; everything else ("then", "after that", …) links a
+ * command to an *earlier* one. Punctuation carries no direction (`null`).
+ */
+export type ConnectorClass = 'before' | 'after' | null
+
+function classifyConnector(raw: string | undefined): ConnectorClass {
+  if (raw === undefined) return null
+  return raw === 'before' ? 'before' : 'after'
+}
+
+export type Segment = {
+  text: string
+  /** The connector that immediately preceded this segment, if any. */
+  connector: ConnectorClass
+}
+
+// One regex splitting on punctuation OR a connector word, capturing the
+// connector so String.split keeps it in the result array. Punctuation is in
+// the non-capturing part, so it yields an `undefined` capture (→ null class).
+const SPLITTER = new RegExp(
+  `\\s*(?:[;,.]|\\b(${CONNECTORS.join('|')})\\b)\\s*`,
+)
+
+/**
+ * Splits an utterance into candidate command segments, each tagged with the
+ * connector that preceded it. Segments are normalized and non-empty; a
+ * connector preceding a dropped empty segment carries forward to the next
+ * real one so double delimiters ("X before. Y") don't lose the link.
+ */
+export function segmentUtteranceWithConnectors(text: string): Segment[] {
+  const normalized = normalizeUtterance(text)
+  const parts = normalized.split(new RegExp(SPLITTER, 'g'))
+
+  const segments: Segment[] = []
+  let pending: ConnectorClass = null
+  for (let i = 0; i < parts.length; i += 2) {
+    const raw = (parts[i] ?? '').trim()
+    const connector = i === 0 ? null : classifyConnector(parts[i - 1])
+    if (connector !== null) pending = connector
+    if (raw.length === 0) continue
+    segments.push({ text: raw, connector: pending })
+    pending = null
+  }
+  return segments
+}
+
+/**
+ * Segment text only — deciding whether a segment starts a new command or
+ * continues the previous one is the parser's job, not this function's.
  */
 export function segmentUtterance(text: string): string[] {
-  const normalized = normalizeUtterance(text)
-  let marked = normalized
-  for (const connector of CONNECTORS) {
-    marked = marked.replace(new RegExp(`\\b${connector}\\b`, 'g'), ';')
-  }
-  return marked
-    .split(/[;,.]/)
-    .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0)
+  return segmentUtteranceWithConnectors(text).map((segment) => segment.text)
 }
