@@ -1,5 +1,5 @@
 {
-  "name": "vocal-copilot",
+  "name": "rn-command-kit",
   "version": "1.0.0",
   "description": "Deterministic voice/text command parsing for the copilot apps — utterance in, validated app commands out. No LLM, no network, no dependencies.",
   "license": "MIT",

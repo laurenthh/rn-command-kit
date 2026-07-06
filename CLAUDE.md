@@ -3,7 +3,7 @@
 Before planning or making changes in this repo, read the shared cross-project memory vault at `../Memory` (an Obsidian vault also used by GitHub Copilot):
 
 1. `../Memory/AI/Agent Instructions.md` — standing protocol, vault conventions, session log format. Read this first, every session.
-2. `../Memory/Projects/vocal-copilot/vocal-copilot Context.md` — this package's design stance and integration status.
+2. `../Memory/Projects/rn-command-kit/rn-command-kit Context.md` — this package's design stance and integration status.
 3. `../Memory/Cross-Repo/` — shared conventions, decisions (ADR-012 governs shared-package rules: zero deps, CommonJS, no native modules, structural types), and the Shared Tech Ledger.
 4. The 2–3 most recent files in `../Memory/AI/sessions/`.
 

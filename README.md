@@ -1,4 +1,4 @@
-# vocal-copilot
+# rn-command-kit
 
 Voice/text command parsing for the copilot apps: an utterance goes in, an ordered list of **validated, typed app commands** comes out — ready to show for confirmation and then execute against the app's own services.
 
@@ -23,7 +23,7 @@ describePlan(...)  →  show to user  →  confirm  →  executePlan(...)
 ## Quick start
 
 ```ts
-import { parseUtterance, describePlan, executePlan, type CommandSpec } from 'vocal-copilot'
+import { parseUtterance, describePlan, executePlan, type CommandSpec } from 'rn-command-kit'
 
 const commands: CommandSpec[] = [
   {
@@ -80,7 +80,7 @@ All date math is UTC over ISO strings — device timezone never shifts a date, a
    - **travel-copilot**: `addSubtrip`/`addHotel`/`addActivity` → the existing DB layer under `src/database/`; pass the active trip's dates as `range` and its start as `dateAliases.arrival`.
 3. **Confirmation UI**: render `describePlan(result)` lines in a sheet with Confirm/Cancel. Only call `executePlan` on confirm. Show `unmatched`/`missing:` lines — they're the parser saying "I didn't get this," which beats silently doing half of what was said.
 4. **Speech input** (optional, can ship later — a text field exercises the whole pipeline): `expo-speech-recognition` for on-device platform recognition. Keep it in the app; never add it as a dependency here.
-5. **Test config**: consuming Jest apps need `"vocal-copilot/dist/"` in `transformIgnorePatterns` if installed via a path that Jest's default node_modules pattern misses (same gotcha as rn-backup-kit — vault ADR-012).
+5. **Test config**: consuming Jest apps need `"rn-command-kit/dist/"` in `transformIgnorePatterns` if installed via a path that Jest's default node_modules pattern misses (same gotcha as rn-backup-kit — vault ADR-012).
 6. Write acceptance tests in the app with real utterances you'd actually say — the registry is the part that will need tuning, and utterance tests are how phrases/synonyms grow safely.
 
 ## Notes for AI agents working here
