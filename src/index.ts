@@ -1,8 +1,15 @@
-export { normalizeUtterance, segmentUtterance } from './normalize'
+export {
+  normalizeUtterance,
+  segmentUtterance,
+  segmentUtteranceWithConnectors,
+  type ConnectorClass,
+  type Segment,
+} from './normalize'
 export { parseNumberWord, findNumbers, type NumberMatch } from './numbers'
 export {
   parseDateExpression,
   findDuration,
+  shiftIsoDate,
   type DateMatch,
   type DurationMatch,
   type DurationUnit,
@@ -10,6 +17,8 @@ export {
 } from './dates'
 export {
   parseUtterance,
+  commandSummary,
+  computeMissingRequired,
   type CommandSpec,
   type SlotSpec,
   type SlotValue,
@@ -17,6 +26,7 @@ export {
   type ParseContext,
   type ParseResult,
 } from './parser'
+export { inferSequentialDates } from './infer'
 export {
   describePlan,
   executePlan,

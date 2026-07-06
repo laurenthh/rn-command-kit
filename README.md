@@ -90,8 +90,22 @@ All date math is UTC over ISO strings — device timezone never shifts a date, a
 - The two utterances in `__tests__/parser.test.ts` marked "commissioning example" are the product contract. They must stay green verbatim.
 - Keep the package text-in: microphone/speech-recognition wiring belongs in consuming apps.
 
-## Known limitations (deliberate v1 scope)
+## Cross-command date inference (opt-in)
 
-- **No cross-command temporal reasoning**: "one day of snowboarding *before* going to sapporo on the 23rd" yields the snowboarding activity without a date (the 22nd is not inferred). The confirm step surfaces the gap; the user fills it. See ROADMAP for options.
+Compound utterances often date only one command and leave a neighbour implied: "one day of snowboarding *before* going to sapporo on the 23rd" means the snowboarding is the 22nd. `inferSequentialDates` fills such gaps deterministically from the spoken connector between adjacent commands:
+
+```ts
+import { parseUtterance, inferSequentialDates } from 'rn-command-kit'
+
+const parsed = parseUtterance(transcript, commands, ctx)  // snowboarding has no date
+const filled = inferSequentialDates(parsed, commands)      // snowboarding → the 22nd
+```
+
+- `A before B(dated)` → `A.date = B.date − span(A)`; `A(dated) then B` → `B.date = A.date + span(A)`, where `span` is the command's stay-duration in days (default 1, so a 2-day activity before the 23rd starts the 21st).
+- **Only fills gaps** — never overrides a date the speaker gave, never invents one without a dated neighbour. It's a separate call precisely so "report don't guess" stays the parse default; an inferred date still appears in `describePlan` for confirmation.
+
+## Known limitations (deliberate)
+
 - English only. Synonyms are exact-match after normalization — no fuzzy/phonetic matching (a wrong guess writing to the DB is worse than a reported miss).
 - One value per slot except `countedEnum`.
+- Inference is adjacent-pair only (a command borrows from its immediate neighbour, not across a chain).
