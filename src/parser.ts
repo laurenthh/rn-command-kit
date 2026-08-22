@@ -61,6 +61,17 @@ export type CommandSpec = {
   slots: SlotSpec[]
   /** Optional human summary for the confirm step. */
   describe?: (args: Record<string, SlotValue>) => string
+  /**
+   * A spoken connector ("and then", "then", "after that", …) may open
+   * another instance of this command without repeating a trigger phrase:
+   * "going to rusutsu for four days and then tomamu for three days" is two
+   * sub-trips, but only the first says "going to". Only a segment that (a)
+   * follows a connector and (b) matches no command phrase continues this
+   * way — plain comma/period segments keep feeding the current command's
+   * slots, exactly as before. Opt-in per command because it is a grammar
+   * decision the app owns.
+   */
+  continuable?: boolean
 }
 
 export type SlotValue =
@@ -406,6 +417,18 @@ export function parseUtterance(
         // The connector opening this segment is the link to the previous
         // command; the first command's link stays null regardless.
         link: opened.length === 0 ? null : segment.connector,
+      })
+    } else if (
+      opened.length > 0 &&
+      segment.connector !== null &&
+      opened[opened.length - 1]!.spec.continuable
+    ) {
+      // Connector-opened segment with no trigger phrase continuing a
+      // continuable command: a fresh instance of the same command.
+      opened.push({
+        spec: opened[opened.length - 1]!.spec,
+        fragments: [{ tokens, consumed: tokens.map(() => false) }],
+        link: segment.connector,
       })
     } else if (opened.length > 0) {
       opened[opened.length - 1]!.fragments.push({
