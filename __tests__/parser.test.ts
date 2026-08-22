@@ -195,3 +195,66 @@ describe('travel registry', () => {
     expect(result.commands[0]!.args.activityName).toBe('fish market')
   })
 })
+
+// ── #141 grammar round (travel-copilot real-device fixtures, 2026-08-22) ──
+
+const CONTINUABLE_TRAVEL: CommandSpec[] = TRAVEL_COMMANDS.map((spec) =>
+  spec.name === 'addSubtrip'
+    ? {
+        ...spec,
+        continuable: true,
+        slots: [...spec.slots, { name: 'duration', type: 'duration', kind: 'stay' } as const],
+      }
+    : spec,
+)
+
+describe('continuable commands (#141)', () => {
+  it('a connector reopens a continuable command without a trigger phrase', () => {
+    const result = parseUtterance(
+      'going to rusutsu for four days and then tomamu for three days',
+      CONTINUABLE_TRAVEL,
+      { today: '2026-08-22' },
+    )
+    expect(result.commands.map((c) => c.name)).toEqual(['addSubtrip', 'addSubtrip'])
+    expect(result.commands[0]!.args.destination).toBe('rusutsu')
+    expect(result.commands[0]!.args.duration).toEqual({ value: 4, unit: 'days' })
+    expect(result.commands[1]!.args.destination).toBe('tomamu')
+    expect(result.commands[1]!.args.duration).toEqual({ value: 3, unit: 'days' })
+    expect(result.links).toEqual([null, 'after'])
+  })
+
+  it('comma segments still feed the current command, not a new one', () => {
+    const result = parseUtterance(
+      'going to rusutsu, on the 7th',
+      CONTINUABLE_TRAVEL,
+      { today: '2026-08-22' },
+    )
+    expect(result.commands).toHaveLength(1)
+    expect(result.commands[0]!.args.startDate).toBe('2026-09-07')
+  })
+
+  it('non-continuable specs keep the old fragment-append behavior', () => {
+    const result = parseUtterance(
+      'going to rusutsu and then tomamu',
+      TRAVEL_COMMANDS,
+      { today: '2026-08-22' },
+    )
+    expect(result.commands).toHaveLength(1)
+  })
+})
+
+describe('bare day-of-month after "the" (#141)', () => {
+  it('"on the 6" parses as a date', () => {
+    const result = parseUtterance('going to the restaurant on the 6', TRAVEL_COMMANDS, {
+      today: '2026-08-22',
+    })
+    expect(result.commands[0]!.args.startDate).toBe('2026-09-06')
+  })
+
+  it('a naked digit with no article is not a date', () => {
+    const result = parseUtterance('going to osaka 6', TRAVEL_COMMANDS, {
+      today: '2026-08-22',
+    })
+    expect(result.commands[0]!.args.startDate).toBeUndefined()
+  })
+})

@@ -122,10 +122,16 @@ export type DateMatch = {
   iso: string
 }
 
-// Ordinal day token: "26th" or bare digits 1–31 when preceded by "the".
+// Ordinal day token: "26th", or bare digits 1–31 when preceded by "the"
+// ("on the 6" — speech recognizers routinely drop the ordinal suffix). The
+// bare form REQUIRES the article: a naked digit with no "the" stays a plain
+// number so durations and counts don't turn into dates.
 function dayOfMonthAt(tokens: readonly string[], i: number): number | null {
   const token = tokens[i]!
   if (/^\d+(st|nd|rd|th)$/.test(token)) return parseNumberWord(token)
+  if (/^\d{1,2}$/.test(token) && tokens[i - 1] === 'the') {
+    return parseInt(token, 10)
+  }
   return null
 }
 
